@@ -27,6 +27,7 @@ from sqlmodel import Session, SQLModel, select
 from desdeo.api.config import ServerConfig, SettingsConfig
 from desdeo.api.db import engine
 from desdeo.api.models import ProblemDB, User, UserRole
+from desdeo.api.models.beliefs import BeliefEvent, BeliefOutcome, BeliefQuestionsDB, BeliefQuestionSpec
 from desdeo.api.models.problem import (
     DescriptionPart,
     ProblemMetaDataDB,
@@ -43,6 +44,37 @@ from desdeo.problem.testproblems.summer_cabin_extended import (
 
 BELIEFS_FOLDER = Path(__file__).resolve().parent / "beliefs"
 SOLVER = "gurobipy"  # Gurobi only
+
+# The belief questions of the extended cabin. Outcome codes match the scenario names (e.g. "C10").
+CABIN_QUESTIONS = BeliefQuestionSpec(
+    title="What do you expect next summer?",
+    intro="Think of 10 summers like the next one. There are no right answers.",
+    unit="summers",
+    events=[
+        BeliefEvent(
+            id="summer", type="which",
+            question="Out of 10 summers, how many will be cold, normal or warm?",
+            help="Cold = about 3 °C colder than normal in every hour; warm = about 3 °C warmer.",
+            outcomes=[
+                BeliefOutcome(code="C", label="Cold", help="About 3 °C colder than normal"),
+                BeliefOutcome(code="N", label="Normal", help="Like the data DESDEO uses"),
+                BeliefOutcome(code="W", label="Warm", help="About 3 °C warmer than normal"),
+            ],
+        ),
+        BeliefEvent(
+            id="cut_july", type="yes_no",
+            question="Out of 10 summers, in how many will there be a power cut in July?",
+            help="A cut of about 8 hours at the start of July.",
+            yes_label="Cut in July", no_label="No cut in July",
+        ),
+        BeliefEvent(
+            id="cut_august", type="yes_no",
+            question="Out of 10 summers, in how many will there be a power cut in August?",
+            help="A cut of about 8 hours at the start of August.",
+            yes_label="Cut in August", no_label="No cut in August",
+        ),
+    ],
+)
 
 DESCRIPTION_PARTS = [
     DescriptionPart(text="Investment decisions:"),
@@ -136,11 +168,13 @@ def main(add_only: bool, beliefs_folder: Path, uniform: bool = True):
             model = extended_cabin_scenario_model(base_problem=base)
             pid = add_problem_with_scenarios(
                 session, user, model,
-                name="Extended summer cabin - no beliefs (uniform)",
+                name="Extended summer cabin - template (answer the belief questions)",
                 description="Twelve scenarios (kind of summer x power cut in July x power cut in August), "
                 "every scenario equally likely (1/12).",
             )
-            print(f"Added: no beliefs (uniform)  (problem id={pid})")
+            session.add(BeliefQuestionsDB(problem_id=pid, spec=CABIN_QUESTIONS.model_dump()))
+            session.commit()
+            print(f"Added: template with belief questions (uniform)  (problem id={pid})")
 
         for path in forms:
             model, answers = extended_cabin_from_excel(path, base_problem=base)

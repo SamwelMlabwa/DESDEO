@@ -375,3 +375,5 @@ from .state import (
 )
 from .user import User, UserBase, UserPublic, UserRole
 from .utopia import UtopiaRequest, UtopiaResponse
+
+from .beliefs import BeliefAnswersDB, BeliefQuestionsDB  # noqa: E402, F401
