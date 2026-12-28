@@ -16,6 +16,8 @@
 	import { openConfirmDialog, openInputDialog } from '$lib/components/custom/dialogs/dialogs';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import Checkbox from '$lib/components/ui/checkbox/checkbox.svelte';
+	import ObjectivePicker from '$lib/components/custom/cumulus/objective-picker.svelte';
+	import { defaultActiveSymbols } from '$lib/components/custom/cumulus/objective-groups';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 
@@ -210,7 +212,7 @@
 
 	$effect(() => {
 		if (problem && active_objective_symbols.size === 0) {
-			active_objective_symbols = new Set(problem.objectives.map((o) => o.symbol));
+			active_objective_symbols = defaultActiveSymbols(problem.objectives);
 		}
 	});
 
@@ -689,7 +691,7 @@
 				problem = resp.data;
 				hasUtopiaMetadata = checkUtopiaMetadata(problem);
 				hasSolutionDescription = !hasUtopiaMetadata && checkSolutionDescription(problem);
-				active_objective_symbols = new Set(problem.objectives.map((o) => o.symbol));
+				active_objective_symbols = defaultActiveSymbols(problem.objectives);
 			}
 		}
 
@@ -1022,41 +1024,14 @@
 	<Dialog.Root bind:open={show_objectives_dialog}>
 		<Dialog.Portal>
 			<Dialog.Overlay />
-			<Dialog.Content class="max-w-sm">
+			<Dialog.Content class="max-w-2xl">
 				<Dialog.Header>
 					<Dialog.Title>Choose Objectives</Dialog.Title>
 					<Dialog.Description>
 						Select which objectives to display in the interface. At least one must remain active.
 					</Dialog.Description>
 				</Dialog.Header>
-				<div class="space-y-3 py-4">
-					{#each problem.objectives as objective (objective.symbol)}
-						{@const isActive = active_objective_symbols.has(objective.symbol)}
-						{@const isLast = active_objective_symbols.size === 1 && isActive}
-						{@const checkboxId = `obj-checkbox-${objective.symbol}`}
-						<div class="flex items-center gap-3">
-							<Checkbox
-								id={checkboxId}
-								checked={isActive}
-								disabled={isLast}
-								onCheckedChange={(checked) => {
-									active_objective_symbols = new Set(
-										checked
-											? [...active_objective_symbols, objective.symbol]
-											: [...active_objective_symbols].filter((s) => s !== objective.symbol)
-									);
-								}}
-							/>
-							<label
-								for={checkboxId}
-								class="cursor-pointer text-sm {isLast ? 'text-gray-400' : ''}"
-							>
-								{objective.name}
-								<span class="text-gray-500">({objective.maximize ? 'max' : 'min'})</span>
-							</label>
-						</div>
-					{/each}
-				</div>
+				<ObjectivePicker objectives={problem.objectives} bind:active={active_objective_symbols} />
 				<Dialog.Footer>
 					<Dialog.Close>
 						<Button variant="default">Done</Button>
