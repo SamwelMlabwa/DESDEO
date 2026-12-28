@@ -46,3 +46,14 @@ def test_tree_probabilities_consistent():
 def test_bad_answer():
     with pytest.raises(ValueError):
         event_probabilities(SPEC, {"summer": [1, 2]})
+
+
+def test_scenario_descriptions_from_questions():
+    from desdeo.api.routers.scenario_descriptions import describe_from_spec  # noqa: PLC0415
+
+    spec = SPEC.model_copy(deep=True)
+    spec.events[0].outcomes[0].label = "Cold"
+    d = describe_from_spec(spec, TREE)
+    assert d["C10"] == "Cold · Yes · No"
+    assert d["N1"] == "N · Yes"
+    assert len([k for k in d if len(k) == 3]) == 12
