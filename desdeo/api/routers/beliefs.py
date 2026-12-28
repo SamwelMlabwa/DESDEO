@@ -193,6 +193,9 @@ def create_problem(
         )
     )
     session.commit()
+    from desdeo.api.routers.scenario_descriptions import store_descriptions_from_questions  # noqa: PLC0415
+
+    store_descriptions_from_questions(session, new_problem.id)
     return BeliefCreateResponse(**result.model_dump(), problem_id=new_problem.id, problem_name=name)
 
 

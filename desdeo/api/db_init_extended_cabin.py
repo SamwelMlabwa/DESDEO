@@ -117,6 +117,17 @@ def add_problem_with_scenarios(session: Session, user: User, scenario_model, nam
     return problem_db.id
 
 
+def add_scenario_descriptions(session: Session, problem_id: int) -> None:
+    """Readable descriptions of the 12 scenarios (e.g. 'N11' -> 'Normal · Cut in July · Cut in August')."""
+    from desdeo.api.models.scenario_descriptions import ScenarioDescriptionsDB  # noqa: PLC0415
+    from desdeo.api.routers.scenario_descriptions import describe_from_spec  # noqa: PLC0415
+
+    problem = session.get(ProblemDB, problem_id)
+    tree = problem.scenario_models[0].scenario_tree
+    session.add(ScenarioDescriptionsDB(problem_id=problem_id, descriptions=describe_from_spec(CABIN_QUESTIONS, tree)))
+    session.commit()
+
+
 def fresh_database():
     """Delete all tables and make them again (debug database only)."""
     if not database_exists(engine.url):
@@ -174,6 +185,7 @@ def main(add_only: bool, beliefs_folder: Path, uniform: bool = True):
             )
             session.add(BeliefQuestionsDB(problem_id=pid, spec=CABIN_QUESTIONS.model_dump()))
             session.commit()
+            add_scenario_descriptions(session, pid)
             print(f"Added: template with belief questions (uniform)  (problem id={pid})")
 
         for path in forms:
@@ -188,6 +200,7 @@ def main(add_only: bool, beliefs_folder: Path, uniform: bool = True):
                     f"power cut in July {answers['july']}/10, in August {answers['august']}/10."
                 ),
             )
+            add_scenario_descriptions(session, pid)
             print(f"Added: {name}  (problem id={pid})")
     print("Done.")
 

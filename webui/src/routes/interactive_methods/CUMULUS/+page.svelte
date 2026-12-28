@@ -16,6 +16,13 @@
 	import { openConfirmDialog, openInputDialog } from '$lib/components/custom/dialogs/dialogs';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import Checkbox from '$lib/components/ui/checkbox/checkbox.svelte';
+	import ObjectivePicker from '$lib/components/custom/cumulus/objective-picker.svelte';
+	import { defaultActiveSymbols } from '$lib/components/custom/cumulus/objective-groups';
+	import ScenarioKey from '$lib/components/custom/cumulus/scenario-key.svelte';
+	import {
+		loadScenarioInfo,
+		type ScenarioDescriptions
+	} from '$lib/components/custom/cumulus/scenario-info';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 
@@ -105,6 +112,16 @@
 	// Populated on problem load; always holds the full set by default.
 	let active_objective_symbols = $state(new Set<string>());
 	let show_objectives_dialog = $state(false);
+	// Readable scenario descriptions ("N11" -> "Normal · Cut in July · Cut in August"), if the problem has them.
+	let scenario_info: ScenarioDescriptions | null = $state(null);
+	let show_scenario_key_dialog = $state(false);
+	$effect(() => {
+		const id = problem?.id;
+		if (id === undefined) return;
+		void loadScenarioInfo(id).then((info) => {
+			if (problem?.id === id) scenario_info = info;
+		});
+	});
 	let show_scalarizations_dialog = $state(false);
 
 	let warning_message: string | null = $state(null);
@@ -210,7 +227,7 @@
 
 	$effect(() => {
 		if (problem && active_objective_symbols.size === 0) {
-			active_objective_symbols = new Set(problem.objectives.map((o) => o.symbol));
+			active_objective_symbols = defaultActiveSymbols(problem.objectives);
 		}
 	});
 
@@ -689,7 +706,7 @@
 				problem = resp.data;
 				hasUtopiaMetadata = checkUtopiaMetadata(problem);
 				hasSolutionDescription = !hasUtopiaMetadata && checkSolutionDescription(problem);
-				active_objective_symbols = new Set(problem.objectives.map((o) => o.symbol));
+				active_objective_symbols = defaultActiveSymbols(problem.objectives);
 			}
 		}
 
@@ -933,6 +950,12 @@
 					>
 						Add uncertainty measures
 					</DropdownMenu.Item>
+					<DropdownMenu.Item
+						disabled={!scenario_info}
+						onclick={() => (show_scenario_key_dialog = true)}
+					>
+						What do the scenarios mean?
+					</DropdownMenu.Item>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		{/snippet}
@@ -1022,45 +1045,44 @@
 	<Dialog.Root bind:open={show_objectives_dialog}>
 		<Dialog.Portal>
 			<Dialog.Overlay />
-			<Dialog.Content class="max-w-sm">
+			<Dialog.Content class="max-w-2xl">
 				<Dialog.Header>
 					<Dialog.Title>Choose Objectives</Dialog.Title>
 					<Dialog.Description>
 						Select which objectives to display in the interface. At least one must remain active.
 					</Dialog.Description>
 				</Dialog.Header>
-				<div class="space-y-3 py-4">
-					{#each problem.objectives as objective (objective.symbol)}
-						{@const isActive = active_objective_symbols.has(objective.symbol)}
-						{@const isLast = active_objective_symbols.size === 1 && isActive}
-						{@const checkboxId = `obj-checkbox-${objective.symbol}`}
-						<div class="flex items-center gap-3">
-							<Checkbox
-								id={checkboxId}
-								checked={isActive}
-								disabled={isLast}
-								onCheckedChange={(checked) => {
-									active_objective_symbols = new Set(
-										checked
-											? [...active_objective_symbols, objective.symbol]
-											: [...active_objective_symbols].filter((s) => s !== objective.symbol)
-									);
-								}}
-							/>
-							<label
-								for={checkboxId}
-								class="cursor-pointer text-sm {isLast ? 'text-gray-400' : ''}"
-							>
-								{objective.name}
-								<span class="text-gray-500">({objective.maximize ? 'max' : 'min'})</span>
-							</label>
-						</div>
-					{/each}
-				</div>
+				<ObjectivePicker
+					objectives={problem.objectives}
+					bind:active={active_objective_symbols}
+					scenarioDescriptions={scenario_info?.descriptions ?? {}}
+				/>
 				<Dialog.Footer>
 					<Dialog.Close>
 						<Button variant="default">Done</Button>
 					</Dialog.Close>
+				</Dialog.Footer>
+			</Dialog.Content>
+		</Dialog.Portal>
+	</Dialog.Root>
+{/if}
+
+<!-- Scenario key dialog: what the scenario codes mean -->
+{#if scenario_info}
+	<Dialog.Root bind:open={show_scenario_key_dialog}>
+		<Dialog.Portal>
+			<Dialog.Overlay />
+			<Dialog.Content class="max-w-xl">
+				<Dialog.Header>
+					<Dialog.Title>What do the scenarios mean?</Dialog.Title>
+					<Dialog.Description>
+						Each scenario is one possible future. Objectives like “Electricity cost (N11)” are the
+						value in that scenario. The chances come from your answers to the belief questions.
+					</Dialog.Description>
+				</Dialog.Header>
+				<ScenarioKey scenarios={scenario_info.scenarios} />
+				<Dialog.Footer>
+					<Button variant="default" onclick={() => (show_scenario_key_dialog = false)}>Close</Button>
 				</Dialog.Footer>
 			</Dialog.Content>
 		</Dialog.Portal>
@@ -1085,6 +1107,15 @@
 				</Dialog.Description>
 			</Dialog.Header>
 			<div class="space-y-3 py-4">
+				{#if scenario_info}
+					<button
+						type="button"
+						class="text-left text-sm text-blue-700 underline"
+						onclick={() => (show_scenario_key_dialog = true)}
+					>
+						This problem has {scenario_info.scenarios.length} scenarios. What do they mean?
+					</button>
+				{/if}
 				<div class="flex flex-col gap-1">
 					<label for="combined-problem-name" class="text-sm font-medium">Problem name</label>
 					<input
