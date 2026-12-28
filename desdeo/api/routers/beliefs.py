@@ -24,6 +24,7 @@ from desdeo.api.models.beliefs import (
     BeliefQuestionsDB,
     BeliefQuestionSpec,
     BeliefTemplateInfo,
+    BeliefStatusResponse,
     ScenarioChance,
 )
 from desdeo.api.models.scenario import ScenarioModelDB
@@ -193,3 +194,22 @@ def create_problem(
     )
     session.commit()
     return BeliefCreateResponse(**result.model_dump(), problem_id=new_problem.id, problem_name=name)
+
+
+@router.get("/status/{problem_id}")
+def get_status(
+    problem_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> BeliefStatusResponse:
+    """Is this a problem that asks for beliefs (a template), or one made from a decision maker's answers?"""
+    is_template = (
+        session.exec(select(BeliefQuestionsDB).where(BeliefQuestionsDB.problem_id == problem_id)).first() is not None
+    )
+    answers = session.exec(select(BeliefAnswersDB).where(BeliefAnswersDB.created_problem_id == problem_id)).first()
+    return BeliefStatusResponse(
+        problem_id=problem_id,
+        is_template=is_template,
+        template_problem_id=answers.template_problem_id if answers else None,
+        answers=answers.answers if answers else None,
+    )

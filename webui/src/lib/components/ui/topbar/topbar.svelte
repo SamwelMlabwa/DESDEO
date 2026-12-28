@@ -21,7 +21,6 @@
 	import Problem from '@lucide/svelte/icons/puzzle';
 	import Archive from '@lucide/svelte/icons/archive';
 	import HelpCircle from '@lucide/svelte/icons/circle-help';
-	import Beliefs from '@lucide/svelte/icons/sliders-horizontal';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -135,13 +134,6 @@
 				<DropdownMenu.Item onSelect={() => goto('/methods/sessions')}>Sessions</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
-				<a
-			href="/beliefs"
-			class="text-primary-foreground hover:text-secondary flex items-center gap-1 transition-colors"
-		>
-			<Beliefs class="h-4 w-4" />
-			Your beliefs
-		</a>
 		<a
 			href="/archive"
 			class="text-primary-foreground hover:text-secondary flex items-center gap-1 transition-colors"

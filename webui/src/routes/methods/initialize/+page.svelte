@@ -39,6 +39,10 @@
 	 * - TODO: Enable the settings button to configure method.
 	 */
 	import { methodSelection } from '../../../stores/methodSelection';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import FlowSteps from '$lib/components/custom/beliefs/flow-steps.svelte';
+	import { getBeliefStatus, type BeliefStatus } from '$lib/components/custom/beliefs/beliefs';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card/index.js';
@@ -204,8 +208,19 @@
 
 		if (problemId) {
 			problem = problemList.find((p: ProblemInfo) => String(p.id) === String(problemId));
+			void checkBeliefs(problemId);
 		}
 });
+
+	// Beliefs step: a problem with belief questions sends the decision maker to the questions first
+	// (unless they chose to skip them); a problem made from their answers shows that the step is done.
+	let beliefStatus: BeliefStatus | null = $state(null);
+	async function checkBeliefs(id: number) {
+		beliefStatus = await getBeliefStatus(id);
+		if (beliefStatus?.is_template && page.url.searchParams.get('skipBeliefs') !== '1') {
+			await goto(`/beliefs?problem=${id}`, { replaceState: true });
+		}
+	}
 </script>
 
 <svelte:head>
@@ -233,6 +248,27 @@
 			</div>
 		</div>
 
+		{#if problem && beliefStatus && (beliefStatus.answers || beliefStatus.is_template)}
+			<FlowSteps current={2} />
+			{#if beliefStatus.answers}
+				<div class="flex items-center justify-between rounded-lg bg-green-50 px-4 py-2">
+					<p class="text-sm text-green-900">
+						✓ Your beliefs are part of this problem. Now choose a method; CUMULUS uses your beliefs as the
+						chances of the scenarios.
+					</p>
+					<Button variant="outline" size="sm" href={`/beliefs?problem=${beliefStatus.template_problem_id}`}
+						>Answer again</Button
+					>
+				</div>
+			{:else}
+				<div class="flex items-center justify-between rounded-lg bg-amber-50 px-4 py-2">
+					<p class="text-sm text-amber-900">
+						You skipped the belief questions: every scenario is treated as equally likely.
+					</p>
+					<Button variant="outline" size="sm" href={`/beliefs?problem=${problem.id}`}>Answer the questions</Button>
+				</div>
+			{/if}
+		{/if}
 		{#if problem}
 			<div class="bg-secondary/20 flex items-center justify-between rounded-lg px-4 py-2">
 				<p class="text-sm">

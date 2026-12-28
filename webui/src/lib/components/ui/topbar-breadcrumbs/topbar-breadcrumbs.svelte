@@ -27,6 +27,7 @@
 		'/methods/initialize': 'Select Method',
 		'/methods/sessions': 'Sessions',
 		'/problems': 'Problems',
+		'/beliefs': 'Your beliefs',
 		'/problems/define': 'Define New',
 	};
 

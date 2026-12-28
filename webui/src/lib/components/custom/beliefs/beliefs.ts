@@ -125,3 +125,20 @@ export async function createProblem(
 	if (r.status !== 200) throw new Error((r.data as { detail?: string })?.detail ?? 'Could not create the problem.');
 	return r.data;
 }
+
+export type BeliefStatus = {
+	problem_id: number;
+	is_template: boolean;
+	template_problem_id: number | null;
+	answers: Record<string, number[] | number | null> | null;
+};
+
+/** Does this problem ask for beliefs (template), or was it made from a decision maker's answers? */
+export async function getBeliefStatus(problemId: number): Promise<BeliefStatus | null> {
+	try {
+		const r = await customFetch<ApiResult<BeliefStatus>>(url(`/beliefs/status/${problemId}`), { method: 'GET' });
+		return r.status === 200 ? r.data : null;
+	} catch {
+		return null;
+	}
+}

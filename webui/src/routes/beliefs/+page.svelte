@@ -5,6 +5,8 @@
 	 * The questions come from the problem's question spec, so the same page works for any problem.
 	 */
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import FlowSteps from '$lib/components/custom/beliefs/flow-steps.svelte';
 	import { onMount } from 'svelte';
 	import { methodSelection } from '../../stores/methodSelection';
 	import TokenCard from '$lib/components/custom/beliefs/token-card.svelte';
@@ -30,8 +32,9 @@
 			loading = false;
 		}
 	});
-	let selectedId: number | null = $state(null);
-	let template = $derived(templates.find((t) => t.problem_id === selectedId) ?? templates[0] ?? null);
+	// The questions belong to the problem chosen in the previous step (?problem=ID, or the selected problem).
+	let problemId = $derived(Number(page.url.searchParams.get('problem') ?? $methodSelection.selectedProblemId ?? NaN));
+	let template = $derived(templates.find((t) => t.problem_id === problemId) ?? null);
 	let answers: Record<string, Answer> = $state({});
 	let saving = $state(false);
 	let error: string | null = $state(null);
@@ -40,10 +43,6 @@
 	let total = $derived(template?.spec.events.length ?? 0);
 	let allAnswered = $derived(total > 0 && answeredCount === total);
 
-	function pick(id: number) {
-		selectedId = id;
-		answers = {};
-	}
 
 	async function save() {
 		if (!template) return;
@@ -51,8 +50,8 @@
 		error = null;
 		try {
 			const res = await createProblem(template.problem_id, toRequestAnswers(template.spec, answers));
-			methodSelection.set(res.problem_id, 'CUMULUS');
-			await goto('/interactive_methods/CUMULUS');
+			methodSelection.setProblem(res.problem_id);
+			await goto('/methods/initialize');
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -65,35 +64,25 @@
 	{#if loading}
 		<p class="text-sm text-slate-600">Loading the questions…</p>
 	{:else if !template}
-		<div class="mx-auto max-w-xl rounded-xl border bg-white p-6">
-			<h1 class="text-xl font-semibold">No problems with belief questions</h1>
-			<p class="mt-2 text-sm text-slate-600">
-				An analyst adds belief questions to a scenario problem (e.g. with db_init_extended_cabin.py).
+		<div class="mx-auto flex max-w-xl flex-col gap-3 rounded-xl border bg-white p-6">
+			<FlowSteps current={0} />
+			<h1 class="text-xl font-semibold">Choose a problem first</h1>
+			<p class="text-sm text-slate-600">
+				The belief questions belong to a problem. Choose a problem that asks for your beliefs, and the
+				questions open here.
 			</p>
+			<a class="self-start rounded-md bg-blue-800 px-4 py-2 text-sm font-semibold text-white" href="/problems">Choose a problem</a>
 			{#if error}<p class="mt-2 text-sm text-red-800">{error}</p>{/if}
 		</div>
 	{:else}
 		<div class="mx-auto flex max-w-7xl flex-col gap-5">
+			<FlowSteps current={1} />
 			<div class="flex flex-wrap items-end justify-between gap-4">
 				<div>
-					<p class="text-xs font-semibold uppercase tracking-wider text-orange-700">Step 1 of 2 · Your beliefs → CUMULUS</p>
-					<h1 class="mt-1 text-3xl font-bold text-slate-900">{template.spec.title}</h1>
+					<h1 class="text-3xl font-bold text-slate-900">{template.spec.title}</h1>
 					<p class="mt-1 text-sm text-slate-600">{template.spec.intro}</p>
 				</div>
-				{#if templates.length > 1}
-					<label class="flex items-center gap-2 text-sm text-slate-700">
-						Problem
-						<select
-							class="rounded-md border bg-white px-2 py-1.5"
-							value={template.problem_id}
-							onchange={(e) => pick(Number((e.target as HTMLSelectElement).value))}
-						>
-							{#each templates as t}<option value={t.problem_id}>{t.name}</option>{/each}
-						</select>
-					</label>
-				{:else}
-					<span class="text-sm text-slate-600">Problem: <b>{template.name}</b></span>
-				{/if}
+				<span class="text-sm text-slate-600">Problem: <b>{template.name}</b></span>
 			</div>
 
 			<div class="flex flex-col gap-5 lg:flex-row">
@@ -122,13 +111,16 @@
 						disabled={!allAnswered || saving}
 						onclick={save}
 					>
-						{saving ? 'Creating your problem…' : 'Save my beliefs and open CUMULUS'}
+						{saving ? 'Creating your problem…' : 'Save my beliefs and continue'}
 					</button>
 					<p class="text-xs text-slate-500">
 						{allAnswered
-							? 'Creates your own copy of the problem with these chances. You can come back and answer again at any time.'
+							? 'Creates your own copy of the problem with these chances. Next you choose the method (e.g. CUMULUS).'
 							: 'Answer every question (or choose “I don’t know”) to continue.'}
 					</p>
+					<a class="text-xs text-slate-500 underline" href={`/methods/initialize?skipBeliefs=1`}>
+						Skip the questions and use equal chances
+					</a>
 				</div>
 			</div>
 		</div>

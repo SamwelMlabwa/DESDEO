@@ -125,3 +125,12 @@ class BeliefCreateResponse(BeliefPreviewResponse):
 
     problem_id: int
     problem_name: str
+
+
+class BeliefStatusResponse(BaseModel):
+    """Whether a problem asks for beliefs, or was made from a decision maker's answers."""
+
+    problem_id: int
+    is_template: bool
+    template_problem_id: int | None = None
+    answers: dict | None = None
